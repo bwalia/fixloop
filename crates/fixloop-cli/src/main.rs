@@ -53,6 +53,12 @@ enum Command {
     Serve,
     /// Review local changes before you push, or a GitHub pull request.
     Review(commands::review::ReviewArgs),
+    /// Model-free checks for CI and git hooks, e.g. `fixloop scan secrets`.
+    #[command(subcommand)]
+    Scan(commands::scan::ScanCommand),
+    /// Install or remove git hooks (pre-commit secret scan, pre-push review).
+    #[command(subcommand)]
+    Hook(commands::hook::HookCommand),
     /// Run the Bug Fixer on an issue URL.
     Fix {
         /// Issue URL, e.g. https://github.com/org/repo/issues/42
@@ -124,6 +130,8 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Init(args) => return commands::init::run(args),
         Command::Config(cmd) => return commands::config::run(cmd, cli.global.config.as_deref()),
         Command::Github(cmd) => return commands::github::run(cmd),
+        Command::Scan(cmd) => return commands::scan::run(cmd),
+        Command::Hook(cmd) => return commands::hook::run(cmd),
         _ => {}
     }
 
@@ -147,7 +155,11 @@ fn run(cli: Cli) -> Result<(), CliError> {
             Command::Serve => commands::serve::run(&config).await,
             Command::Review(args) => commands::review::run(args, &config).await,
             Command::Fix { .. } => Err(CliError::not_yet("fix", 4)),
-            Command::Init(_) | Command::Config(_) | Command::Github(_) => Ok(()),
+            Command::Init(_)
+            | Command::Config(_)
+            | Command::Github(_)
+            | Command::Scan(_)
+            | Command::Hook(_) => Ok(()),
         }
     })
 }

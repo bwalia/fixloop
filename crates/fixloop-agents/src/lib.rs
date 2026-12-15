@@ -3,6 +3,8 @@
 
 pub mod diff;
 pub mod error;
+pub mod report;
 pub mod reviewer;
+pub mod secret_scan;
 
 pub use error::ReviewError;

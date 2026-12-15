@@ -1,0 +1,66 @@
+# Example: Fixloop security and review gates in GitHub Actions.
+# Copy to .github/workflows/fixloop.yml in your repository.
+#
+# - secrets: model-free secret scan of the PR's changes, uploaded to GitHub
+#   code scanning as SARIF, with a job summary.
+# - review: model review of the PR's changes. It needs a model key (here
+#   ANTHROPIC_API_KEY) and a server config committed at .github/fixloop.yaml.
+#
+# Optional: set the FIXLOOP_NOTIFY_URL secret to a Slack, Teams or Discord
+# incoming-webhook URL to get a message when a gate fails.
+
+name: fixloop
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Fixloop
+        run: cargo install --locked --git https://github.com/bwalia/fixloop fixloop-cli
+      - name: Scan the PR's changes for secrets
+        env:
+          FIXLOOP_NOTIFY_URL: ${{ secrets.FIXLOOP_NOTIFY_URL }}
+        run: |
+          fixloop scan secrets --base "origin/${{ github.base_ref }}" \
+            --format sarif --output fixloop-secrets.sarif --notify-on-fail-only \
+            || echo "FAILED=1" >> "$GITHUB_ENV"
+          fixloop scan secrets --base "origin/${{ github.base_ref }}" \
+            --format markdown --fail-on never >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: fixloop-secrets.sarif
+          category: fixloop-secrets
+      - name: Gate
+        run: test -z "$FAILED"
+
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Fixloop
+        run: cargo install --locked --git https://github.com/bwalia/fixloop fixloop-cli
+      - name: Review the PR's changes
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FIXLOOP_NOTIFY_URL: ${{ secrets.FIXLOOP_NOTIFY_URL }}
+        run: |
+          fixloop --config .github/fixloop.yaml review \
+            --base "origin/${{ github.base_ref }}" \
+            --format markdown --output "$GITHUB_STEP_SUMMARY" \
+            --fail-on high --notify-on-fail-only

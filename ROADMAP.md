@@ -17,6 +17,19 @@ The detailed plan lives in [docs/PLAN.md](docs/PLAN.md). Progress is tracked in 
 | 9 | Cloud native: Helm, operator, CRDs, signed multi-arch images, SBOM | Planned |
 | 10 | CNCF Sandbox application | Planned |
 
+## Developer, QA and DevSecOps track
+
+Driven by the [Stitch Loop comparison](docs/competitive/stitch-loop.md). It runs alongside the phases above.
+
+| Item | Status |
+|---|---|
+| `fixloop scan secrets` (tree, staged, branch), `fixloop hook install` | Done |
+| JSON / SARIF / Markdown reports, `--fail-on` gates, Slack/Teams/Discord/webhook notifications | Done |
+| `fixloop priorities --top N` and `fixloop pull <id>` (spec for any coding agent) | Planned (after Phase 3) |
+| Dependency (OSV) and IaC/container scanning, history secret scan | Planned |
+| Loops: metric-driven recurring fix jobs (accessibility, latency, errors, custom) with post-merge verification | Planned (after Phase 4) |
+| Daily digest to chat | Planned (after Phase 3) |
+
 Adapters beyond GitHub and Jira (GitLab, Bitbucket, Gitea, Linear, Bugzilla, Azure Boards, Teams, Discord, Jenkins, Buildkite) are open for contribution once the traits stabilise in Phases 2–3.
 
 ## Follow-ups carried forward

@@ -124,3 +124,128 @@ fn example_configs_are_valid() {
             .success();
     }
 }
+
+fn git_repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    };
+    run(&["init", "-q"]);
+    run(&["config", "user.email", "t@example.com"]);
+    run(&["config", "user.name", "t"]);
+    std::fs::write(dir.path().join("a.txt"), "ok\n").unwrap();
+    run(&["add", "."]);
+    run(&["commit", "-qm", "init"]);
+    dir
+}
+
+// Built at run time so this test file does not trip secret scanners.
+fn fake_token() -> String {
+    format!("ghp_{}", "c".repeat(36))
+}
+
+#[test]
+fn scan_secrets_gates_and_writes_sarif() {
+    let dir = git_repo();
+    std::fs::write(
+        dir.path().join("leak.py"),
+        format!("key = \"{}\"\n", fake_token()),
+    )
+    .unwrap();
+    fixloop()
+        .args(["scan", "secrets", "--path"])
+        .arg(dir.path())
+        .assert()
+        .code(3)
+        .stdout(predicate::str::contains("leak.py:1"));
+
+    let sarif = dir.path().join("out.sarif");
+    fixloop()
+        .args([
+            "scan",
+            "secrets",
+            "--format",
+            "sarif",
+            "--fail-on",
+            "never",
+            "--path",
+        ])
+        .arg(dir.path())
+        .arg("-o")
+        .arg(&sarif)
+        .assert()
+        .success();
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&sarif).unwrap()).unwrap();
+    assert_eq!(v["version"], "2.1.0");
+    assert_eq!(
+        v["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+        "leak.py"
+    );
+}
+
+#[test]
+fn scan_secrets_staged_only_sees_staged_lines() {
+    let dir = git_repo();
+    std::fs::write(
+        dir.path().join("leak.py"),
+        format!("k = \"{}\"\n", fake_token()),
+    )
+    .unwrap();
+    // Not staged yet: clean.
+    fixloop()
+        .args(["scan", "secrets", "--staged", "--path"])
+        .arg(dir.path())
+        .assert()
+        .success();
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .args(["add", "leak.py"])
+        .output()
+        .unwrap();
+    fixloop()
+        .args(["scan", "secrets", "--staged", "--format", "json", "--path"])
+        .arg(dir.path())
+        .assert()
+        .code(3)
+        .stdout(predicate::str::contains("\"total\": 1"));
+}
+
+#[test]
+fn hook_install_is_safe_and_reversible() {
+    let dir = git_repo();
+    let hook = dir.path().join(".git/hooks/pre-commit");
+    std::fs::write(&hook, "#!/bin/sh\necho mine\n").unwrap();
+    fixloop()
+        .args(["hook", "install", "--path"])
+        .arg(dir.path())
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("not written by Fixloop"));
+    std::fs::remove_file(&hook).unwrap();
+    fixloop()
+        .args(["hook", "install", "--path"])
+        .arg(dir.path())
+        .assert()
+        .success();
+    assert!(
+        std::fs::read_to_string(&hook)
+            .unwrap()
+            .contains("scan secrets --staged")
+    );
+    fixloop()
+        .args(["hook", "uninstall", "--path"])
+        .arg(dir.path())
+        .assert()
+        .success();
+    assert!(!hook.exists());
+}

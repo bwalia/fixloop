@@ -21,7 +21,9 @@ use fixloop_llm::{CallContext, Router};
 use fixloop_scm::github::AppAuth;
 use fixloop_scm::github::client::GithubApp;
 
+use super::output::{GATE_EXIT, OutputArgs};
 use crate::CliError;
+use fixloop_agents::report::ReportMeta;
 
 /// Arguments for `fixloop review`.
 #[derive(Debug, Args)]
@@ -44,6 +46,9 @@ pub(crate) struct ReviewArgs {
     /// Local mode: repository directory.
     #[arg(long, default_value = ".", conflicts_with = "pr")]
     path: PathBuf,
+
+    #[command(flatten)]
+    out: OutputArgs,
 }
 
 impl From<fixloop_agents::ReviewError> for CliError {
@@ -59,10 +64,37 @@ pub(crate) async fn run(args: &ReviewArgs, config: &FixloopConfig) -> Result<(),
         None => review_local(args, &router).await?,
     };
     let Some(result) = result else { return Ok(()) };
-    print_result(&result);
-    if result.conclusion() == CheckConclusion::Failure {
+    if args.out.wants_text() {
+        print_result(&result);
+    }
+    let meta = ReportMeta {
+        kind: "review".into(),
+        model: (!result.model.is_empty()).then(|| result.model.clone()),
+        tokens: Some(result.usage.total()),
+        cost_usd: Some(result.cost_usd),
+        files_scanned: None,
+    };
+    let title = match &args.pr {
+        Some(url) => format!(
+            "Fixloop review of {url}: {} finding(s)",
+            result.findings.len()
+        ),
+        None => format!("Fixloop local review: {} finding(s)", result.findings.len()),
+    };
+    // Default gate matches the check run: high and critical fail.
+    let failed = args
+        .out
+        .emit(
+            &result.findings,
+            &meta,
+            &title,
+            args.pr.clone(),
+            Some(Severity::High),
+        )
+        .await?;
+    if failed {
         // Distinct code so hooks and scripts can block on serious findings.
-        std::process::exit(3);
+        std::process::exit(GATE_EXIT);
     }
     Ok(())
 }
@@ -130,7 +162,7 @@ async fn review_local(
         ],
     )?;
     if diff.trim().is_empty() {
-        println!("No changes compared with `{base}`.");
+        eprintln!("No changes compared with `{base}`.");
         return Ok(None);
     }
 
@@ -157,7 +189,7 @@ async fn review_local(
         rules,
         config: config.clone(),
     };
-    println!("Reviewing changes against `{base}`…");
+    eprintln!("Reviewing changes against `{base}`…");
     let ctx = CallContext::new(config.data_egress).with_budget(router.job_budget("local-review"));
     Ok(Some(review_diff(router, &input, &ctx).await?))
 }
@@ -224,7 +256,7 @@ async fn review_pr(
         CliError::new(e.to_string(), e.hint())
     })?;
 
-    println!(
+    eprintln!(
         "Reviewing {repo}#{number}{}…",
         if post {
             " (will publish)"
@@ -252,12 +284,12 @@ async fn review_pr(
     match outcome {
         PrReview::Done { result, .. } => {
             if post {
-                println!("Published to https://github.com/{repo}/pull/{number}");
+                eprintln!("Published to https://github.com/{repo}/pull/{number}");
             }
             Ok(Some(result))
         }
         PrReview::SkippedDraft => {
-            println!("Skipped: the pull request is a draft.");
+            eprintln!("Skipped: the pull request is a draft.");
             Ok(None)
         }
         PrReview::Unauthorized(_) => Ok(None),
