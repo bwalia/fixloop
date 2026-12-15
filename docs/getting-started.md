@@ -318,7 +318,8 @@ Then open a pull request. On GitHub, the App's **Settings → Advanced → Recen
 
 - **Automatic:** every pull request is reviewed when it is opened, updated, reopened or marked ready. Drafts are skipped.
 - **On demand:** comment `/fixloop review` on a pull request to review it again. Only people with write access can do this.
-- **Before you push:** run `fixloop review` locally.
+- **Before you push:** run `fixloop review` locally, or install hooks with `fixloop hook install --pre-push-review`.
+- **In CI:** `--format sarif|markdown` and `--fail-on`; see [Developers, QA and DevSecOps](devsecops.md).
 - **Tuning:** too noisy? Raise `review.confidence_threshold` or `review.min_severity`. Missing a team convention? Add a rule file.
 
 ## Troubleshooting

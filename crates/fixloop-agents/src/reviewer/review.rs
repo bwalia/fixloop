@@ -489,7 +489,7 @@ fn fingerprint(f: &Finding, file: &FileDiff) -> String {
     hex::encode(&h.finalize()[..16])
 }
 
-fn secret_finding(path: &str, line: u32, kind: &str) -> Finding {
+pub(crate) fn secret_finding(path: &str, line: u32, kind: &str) -> Finding {
     let mut h = Sha256::new();
     h.update(format!("secret\0{path}\0{line}\0{kind}"));
     Finding {

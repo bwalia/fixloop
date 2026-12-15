@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Developer, QA and DevSecOps
+
+#### Added
+- `fixloop scan secrets`: model-free secret scan of the whole tree, staged lines (`--staged`) or a branch's changes (`--base`), with `--exclude` globs and a `fixloop:allow-secret` line marker.
+- `fixloop hook install|uninstall`: pre-commit secret scan and an optional pre-push review. Fixloop never overwrites hooks it did not write.
+- `--format text|json|sarif|markdown`, `--output`, `--fail-on <severity|never>` on `review` and `scan`. SARIF 2.1.0 carries security-severity scores and stable fingerprints for GitHub code scanning.
+- `fixloop-notify`: Slack, Microsoft Teams, Discord and generic webhook notifications (`--notify`, `FIXLOOP_NOTIFY_URL`), with redacted text and no Discord mentions.
+- `examples/github-actions/fixloop.yml`, `docs/devsecops.md`, and a competitive feature plan in `docs/competitive/stitch-loop.md`.
+
+#### Changed
+- `fixloop review` prints progress messages to stderr, so `--format json|sarif` output on stdout stays parseable.
+
 ### Deployment
 
 #### Added

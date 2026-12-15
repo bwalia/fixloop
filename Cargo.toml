@@ -18,6 +18,7 @@ fixloop-llm = { path = "crates/fixloop-llm" }
 fixloop-scm = { path = "crates/fixloop-scm" }
 fixloop-store = { path = "crates/fixloop-store" }
 fixloop-agents = { path = "crates/fixloop-agents" }
+fixloop-notify = { path = "crates/fixloop-notify" }
 fixloop-server = { path = "crates/fixloop-server" }
 
 # external

@@ -712,16 +712,19 @@ dependencies = [
  "fixloop-agents",
  "fixloop-core",
  "fixloop-llm",
+ "fixloop-notify",
  "fixloop-scm",
  "fixloop-server",
  "fixloop-store",
  "getrandom 0.4.3",
+ "globset",
  "hex",
  "open",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
  "predicates",
+ "reqwest",
  "serde",
  "serde-saphyr",
  "serde_json",
@@ -786,6 +789,15 @@ version = "0.1.0"
 [[package]]
 name = "fixloop-notify"
 version = "0.1.0"
+dependencies = [
+ "fixloop-core",
+ "reqwest",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "url",
+ "wiremock",
+]
 
 [[package]]
 name = "fixloop-operator"

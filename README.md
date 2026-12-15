@@ -45,6 +45,8 @@ cargo run --bin fixloop -- --help
 - [Architecture and plan](docs/PLAN.md)
 - [Architecture decision records](docs/adr/)
 - [Configuration reference](docs/config-reference.md)
+- [Developers, QA and DevSecOps: hooks, secret scanning, SARIF, CI gates](docs/devsecops.md)
+- [Feature comparison with Google Stitch Loop](docs/competitive/stitch-loop.md)
 - [Threat model](docs/security/threat-model.md)
 
 ## Community
